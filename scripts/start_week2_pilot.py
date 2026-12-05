@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT = "aari-week2-pilot"
-BASE = "c79602ea1b7d519a753b7bf775674b5c70c76ce2"
 VOLUMES = {"AARI_POSTGRES_VOLUME": "aari_week2_pilot_pg", "AARI_MINIO_VOLUME": "aari_week2_pilot_objects"}
 SECRETS = ("POSTGRES_ADMIN_PASSWORD", "POSTGRES_APP_PASSWORD", "POSTGRES_READONLY_PASSWORD",
            "MINIO_ROOT_PASSWORD", "MINIO_APP_PASSWORD", "API_TOKEN")
@@ -41,11 +40,12 @@ def install_config(path, volumes, containers):
 def build_context(repo, home):
     # A ZIP created by Git can honor the Windows checkout newline settings.
     # Use a fresh build directory to avoid reusing an earlier CRLF image context.
-    dest = home / ("platform-lf-" + BASE[:12])
+    base = execute(["git", "-C", str(repo), "rev-parse", "HEAD"], capture=True).strip()
+    dest = home / ("platform-lf-" + base[:12])
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=home) as tmp:
             archive = Path(tmp) / "source.zip"
-            execute(["git", "-C", str(repo), "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", "-o", str(archive), BASE])
+            execute(["git", "-C", str(repo), "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", "-o", str(archive), base])
             extracted = Path(tmp) / "source"
             with zipfile.ZipFile(archive) as z:
                 z.extractall(extracted)
@@ -131,6 +131,17 @@ def main():
                         "-f", "compose.pilot-storage.yml", "-f", "compose.pilot-offline.yml"]
     env = {k:v for k,v in os.environ.items() if not k.startswith(("POSTGRES_", "MINIO_", "API_", "COMPOSE_"))}
     env.update({k:cfg[k] for k in SECRETS})
+    # Existing installs retain all database-owner and object-store credentials.
+    runtime_key = home / "runtime-password"
+    try:
+        with runtime_key.open("x", encoding="ascii") as f:
+            f.write(secrets.token_hex(32))
+    except FileExistsError:
+        pass
+    runtime_secret = runtime_key.read_text(encoding="ascii").strip()
+    if len(runtime_secret) != 64 or any(c not in "0123456789abcdef" for c in runtime_secret):
+        raise ValueError("Recover the pilot runtime password before starting services")
+    env["AARI_RUNTIME_PASSWORD"] = runtime_secret
     env.update(VOLUMES)
 
     def call(*args, **kwargs):
@@ -148,8 +159,8 @@ def main():
         call("up", "-d", "--wait", "postgres", "minio", "minio-init", "api")
     except subprocess.CalledProcessError:
         tail = call("logs", "--no-color", "--no-log-prefix", "--tail", "40", "api", capture=True)
-        for key in SECRETS:
-            tail = tail.replace(cfg[key], "[redacted]")
+        for value in (runtime_secret, *(cfg[key] for key in SECRETS)):
+            tail = tail.replace(value, "[redacted]")
         print("API startup log:", tail, sep="\n", file=sys.stderr)
         raise
     print("Importing from the read-only staging folder...", flush=True)

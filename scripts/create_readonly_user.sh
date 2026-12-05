@@ -5,7 +5,7 @@ set -eu
 : "${POSTGRES_READONLY_USER:=aari_readonly}"
 
 ADMIN_URL=$(printf '%s' "$DATABASE_ADMIN_URL" | sed 's|postgresql+psycopg://|postgresql://|')
-psql "$ADMIN_URL" --set=readonly_user="$POSTGRES_READONLY_USER" <<'SQL'
+psql -X -v ON_ERROR_STOP=1 "$ADMIN_URL" --set=readonly_user="$POSTGRES_READONLY_USER" <<'SQL'
 GRANT USAGE ON SCHEMA public TO :"readonly_user";
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO :"readonly_user";
 GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO :"readonly_user";
