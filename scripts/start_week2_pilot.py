@@ -39,15 +39,20 @@ def install_config(path, volumes, containers):
 
 
 def build_context(repo, home):
-    # Git archive keeps the Linux scripts' committed line endings on Windows.
-    dest = home / ("platform-" + BASE[:12])
+    # A ZIP created by Git can honor the Windows checkout newline settings.
+    # Use a fresh build directory to avoid reusing an earlier CRLF image context.
+    dest = home / ("platform-lf-" + BASE[:12])
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=home) as tmp:
             archive = Path(tmp) / "source.zip"
-            execute(["git", "-C", str(repo), "archive", "--format=zip", "-o", str(archive), BASE])
+            execute(["git", "-C", str(repo), "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", "-o", str(archive), BASE])
             extracted = Path(tmp) / "source"
             with zipfile.ZipFile(archive) as z:
                 z.extractall(extracted)
+            for script in extracted.rglob("*.sh"):
+                raw = script.read_bytes()
+                if b"\r\n" in raw:
+                    script.write_bytes(raw.replace(b"\r\n", b"\n"))
             extracted.rename(dest)
     return dest
 
@@ -133,7 +138,20 @@ def main():
 
     print("Building the images and starting local services. The first build may take several minutes.", flush=True)
     call("build", "api", "minio", "minio-init")
-    call("up", "-d", "--wait", "postgres", "minio", "minio-init", "api")
+    call("up", "-d", "--wait", "postgres")
+    # PostgreSQL skips initdb on existing storage, including after a partial first boot.
+    # The repository bootstrap only creates missing roles/extension and reapplies grants.
+    bootstrap = (context / "docker/postgres/init/001-users.sh").read_bytes()
+    subprocess.run(compose + ["exec", "-T", "postgres", "bash", "-s"], input=bootstrap,
+                   check=True, cwd=context, env=env)
+    try:
+        call("up", "-d", "--wait", "postgres", "minio", "minio-init", "api")
+    except subprocess.CalledProcessError:
+        tail = call("logs", "--no-color", "--no-log-prefix", "--tail", "40", "api", capture=True)
+        for key in SECRETS:
+            tail = tail.replace(cfg[key], "[redacted]")
+        print("API startup log:", tail, sep="\n", file=sys.stderr)
+        raise
     print("Importing from the read-only staging folder...", flush=True)
     result = call("run", "--rm", "--no-deps", "-T", "--volume", str(stage) + ":/week2:ro",
                   "--entrypoint", "python", "api", "scripts/migrate_week2_local.py",
