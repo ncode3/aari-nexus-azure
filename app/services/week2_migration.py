@@ -206,7 +206,9 @@ def import_week2(directory: Path, db: Session, store: ObjectStore,
                 if (item.source_document_id != raw.id or
                     item.normalized_document_id != (normalized.id if normalized else None) or
                     item.normalized_data != normalized_data or item.status != source.status or
-                    item.version_number != source.version):
+                    item.version_number != source.version or item.logical_key != source.logical_key or
+                    item.week_number != 2 or
+                    item.supersedes_id != (previous_individual.id if source.version == 2 and previous_individual else None)):
                     raise ValueError("Previously imported source changed; reconcile before replacing it")
             else:
                 item = ReportPackages(

@@ -110,10 +110,14 @@ def update_student(student_id: uuid.UUID, payload: StudentUpdate, request: Reque
         raise HTTPException(422, "A student's first and last names cannot be null")
     for key, value in changes.items():
         setattr(student if key == "placement_status" else person, key, value)
-    record_audit(db, actor="local-operator", action="student.update", entity_type="student",
-                 entity_id=student.id, request_id=request.state.request_id,
-                 metadata={"changed_fields": sorted(changes)})
-    _commit(db)
+    try:
+        record_audit(db, actor="local-operator", action="student.update", entity_type="student",
+                     entity_id=student.id, request_id=request.state.request_id,
+                     metadata={"changed_fields": sorted(changes)})
+        _commit(db)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "A record with that identifier already exists") from exc
     return student_record(student, person)
 
 

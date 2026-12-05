@@ -118,3 +118,27 @@ def test_week2_packet_import_replay_versions_and_all_seven_readbacks(tmp_path, c
     record = client.get("/api/v1/reports/" + current[0]["id"]).json()
     assert record["record"]["weekly_records"][0]["days"] == 5
     assert client.get("/api/v1/reports/" + old[0]["id"]).json()["record"] is None
+
+
+def test_conflicting_student_email_is_not_silently_overwritten(client):
+    suffix = uuid.uuid4().hex
+    email = "synthetic-" + suffix + "@example.invalid"
+    one = client.post("/api/v1/students", json={
+        "first_name": "Synthetic", "last_name": "Email owner", "primary_email": email})
+    two = client.post("/api/v1/students", json={
+        "first_name": "Synthetic", "last_name": "Other email"})
+    assert one.status_code == two.status_code == 201
+    denied = client.patch("/api/v1/students/" + two.json()["id"], json={"primary_email": email})
+    assert denied.status_code == 409
+    assert client.get("/api/v1/students/" + one.json()["id"]).status_code == 200
+
+
+def test_restore_guard_refuses_the_populated_test_database():
+    import subprocess
+    import sys
+
+    environment = {**os.environ, "AARI_RESTORE_TO_EMPTY": "1"}
+    result = subprocess.run([sys.executable, "scripts/assert_empty_restore.py"],
+                            env=environment, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "PostgreSQL target is not empty" in result.stderr

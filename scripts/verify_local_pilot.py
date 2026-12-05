@@ -72,6 +72,7 @@ def main() -> None:
         assert hashlib.sha256(original.content).hexdigest() == proof["sha256"]
         export = client.get("/api/v1/exports/students.csv")
         export.raise_for_status()
+        assert proof["student_id"] in export.text
         print(json.dumps({"status": "verified", "action": args.action,
                           "student_id": proof["student_id"], "document_sha256": proof["sha256"]}))
 

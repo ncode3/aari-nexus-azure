@@ -30,3 +30,32 @@ jobs:
       - name: Service logs on failure
         if: failure()
         run: docker compose logs --tail=120 postgres minio minio-init api
+
+  windows-preflight-syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse inventory script without executing it
+        shell: pwsh
+        run: |
+          $scriptTokens = $null
+          $scriptErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $pwd 'scripts/inventory_aari_host.ps1'),
+            [ref]$scriptTokens, [ref]$scriptErrors
+          ) | Out-Null
+          if ($scriptErrors.Count) { throw ($scriptErrors | Out-String) }
+
+  python-unit-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install platform and test dependencies
+        run: python -m pip install -e '.[dev,legacy]'
+      - name: Compile and run unit tests
+        run: |
+          python -m compileall -q app scripts migrations tests
+          python -m pytest tests/unit tests/test_*.py

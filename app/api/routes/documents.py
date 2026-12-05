@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import pagination
 from app.db.session import get_db
+from app.core.config import get_settings
 from app.ingestion.adapters import CsvAdapter, JsonAdapter, PdfAdapter, XlsxAdapter
 from app.ingestion.pipeline import IngestionPipeline, IngestionRequest
 from app.models.entities import Documents
@@ -39,7 +40,7 @@ async def upload_document(
     classification: str = Form("internal"),
     db: Session = Depends(get_db),
 ) -> dict:
-    content = await file.read()
+    content = await file.read(get_settings().max_upload_bytes + 1)
     content_type = file.content_type or mimetypes.guess_type(file.filename or "")[0]
     if not content_type:
         raise HTTPException(415, "Content type is required")
