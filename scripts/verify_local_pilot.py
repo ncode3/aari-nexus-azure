@@ -63,16 +63,20 @@ def main() -> None:
             proof = json.loads(args.evidence.read_text(encoding="utf-8"))
         student = client.get("/api/v1/students/" + proof["student_id"])
         student.raise_for_status()
-        assert student.json()["student_number"] == proof["student_number"]
+        if student.json()["student_number"] != proof["student_number"]:
+            raise RuntimeError("The stored student identifier changed")
         links = client.get("/api/v1/students/" + proof["student_id"] + "/documents")
         links.raise_for_status()
-        assert any(item["document_id"] == proof["document_id"] for item in links.json()["items"])
+        if not any(item["document_id"] == proof["document_id"] for item in links.json()["items"]):
+            raise RuntimeError("The student-to-document link was not retained")
         original = client.get("/api/v1/documents/" + proof["document_id"] + "/content")
         original.raise_for_status()
-        assert hashlib.sha256(original.content).hexdigest() == proof["sha256"]
+        if hashlib.sha256(original.content).hexdigest() != proof["sha256"]:
+            raise RuntimeError("The stored original failed checksum verification")
         export = client.get("/api/v1/exports/students.csv")
         export.raise_for_status()
-        assert proof["student_id"] in export.text
+        if proof["student_id"] not in export.text:
+            raise RuntimeError("The created student is missing from the bounded export")
         print(json.dumps({"status": "verified", "action": args.action,
                           "student_id": proof["student_id"], "document_sha256": proof["sha256"]}))
 
