@@ -439,8 +439,8 @@ class DocumentLinks(UUIDTimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("(student_id IS NOT NULL)::int + (grant_id IS NOT NULL)::int = 1",
                         name="one_document_link_owner"),
-        UniqueConstraint("document_version_id", "student_id"),
-        UniqueConstraint("document_version_id", "grant_id"),
+        UniqueConstraint("document_version_id", "student_id", name="uq_document_links_version_student"),
+        UniqueConstraint("document_version_id", "grant_id", name="uq_document_links_version_grant"),
     )
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), nullable=False)
     document_version_id: Mapped[uuid.UUID] = mapped_column(
