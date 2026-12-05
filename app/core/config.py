@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     )
 
     environment: str = "development"
+    api_token: str = ""
     database_url: str = "postgresql+psycopg://aari_app:local-app-change-me@localhost:5432/aari"
     database_admin_url: str | None = None
     readonly_database_url: str = (

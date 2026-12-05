@@ -44,13 +44,14 @@ def test_database_migration_and_pgvector() -> None:
 
 def test_api_health_validation_and_pagination() -> None:
     base_url = os.environ["API_INTERNAL_URL"]
+    headers = {"Authorization": "Bearer " + os.environ["API_TOKEN"]}
     health = httpx.get(f"{base_url}/health", timeout=10)
     assert health.status_code == 200
     assert health.headers["X-Request-ID"]
-    invalid = httpx.get(f"{base_url}/api/v1/students", params={"limit": 0}, timeout=10)
+    invalid = httpx.get(f"{base_url}/api/v1/students", params={"limit": 0}, headers=headers, timeout=10)
     assert invalid.status_code == 422
     page = httpx.get(
-        f"{base_url}/api/v1/students", params={"offset": 0, "limit": 10}, timeout=10
+        f"{base_url}/api/v1/students", params={"offset": 0, "limit": 10}, headers=headers, timeout=10
     )
     assert page.status_code == 200
     assert page.json()["limit"] == 10
@@ -148,7 +149,7 @@ def test_postgresql_backup_and_restore_round_trip() -> None:
     maintenance_url = admin_url.set(database="postgres")
     restore_database = f"aari_restore_{uuid.uuid4().hex[:10]}"
     native_source = settings.database_url.replace("postgresql+psycopg://", "postgresql://")
-    native_target = str(admin_url.set(database=restore_database)).replace(
+    native_target = admin_url.set(database=restore_database).render_as_string(hide_password=False).replace(
         "postgresql+psycopg://", "postgresql://"
     )
     admin_engine = create_engine(maintenance_url, isolation_level="AUTOCOMMIT")

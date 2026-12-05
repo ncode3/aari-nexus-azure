@@ -11,6 +11,8 @@ class ObjectStore(Protocol):
 
     def exists(self, bucket: str, key: str) -> bool: ...
 
+    def get(self, bucket: str, key: str) -> bytes: ...
+
 
 class MinioObjectStore:
     def __init__(self, settings: Settings | None = None) -> None:
@@ -40,3 +42,11 @@ class MinioObjectStore:
             raise
         return True
 
+
+    def get(self, bucket: str, key: str) -> bytes:
+        response = self.client.get_object(bucket, key)
+        try:
+            return response.read()
+        finally:
+            response.close()
+            response.release_conn()

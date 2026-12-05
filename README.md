@@ -26,6 +26,13 @@ Gmail / Forms / Excel / CSV / PDFs / APIs
 PostgreSQL includes pgvector, but embeddings are disabled until an approved provider is
 configured. Redis is also disabled unless the `cache` Compose profile is selected.
 
+## Existing-host pilot
+
+Start with [the local-authority pilot gates](docs/local-authority-pilot.md).
+Inventory stopped containers, volumes and offline VM disks before provisioning.
+The real-host storage override requires explicitly selected existing volumes.
+Nexus SQLite operator memory remains separate and is not migrated.
+
 ## Quick start
 
 Requirements: Docker with Compose v2 (or Podman Compose) and GNU Make.
@@ -82,26 +89,18 @@ python scripts/ingest_assessment.py \
 Never put raw student data under `data/samples` or commit it. `data/incoming`, `data/processed`,
 and `data/rejected` are ignored except for placeholder files.
 
-Ingest the standardized downloaded Week 2 student reports into the private Azure compatibility
-store, preserving conflicting source provenance without double-counting it:
-
-```bash
-AZURE_STORAGE_ACCOUNT_URL=https://<account>.blob.core.windows.net \
-  python scripts/ingest_student_reports.py --downloads "$HOME/Downloads" --upload
-
-AZURE_STORAGE_ACCOUNT_URL=https://<account>.blob.core.windows.net \
-  python scripts/regenerate_student_report_analytics.py \
-  --downloads "$HOME/Downloads" --upload
-```
-
-Both commands default to the private `artifacts` container, use `DefaultAzureCredential`, classify
-student data as internal, and set `index_allowed=false`.
+Migrate Week 2 from Azure into AARI storage using the read-only staging and
+verified importer in [the pilot runbook](docs/local-authority-pilot.md).
+Both progress-log versions and all seven originals are retained; normalized
+report JSON is also stored in PostgreSQL.
 
 ## API
 
 Interactive OpenAPI documentation is available at `http://localhost:8000/docs`. Versioned routes
 are under `/api/v1` and include documents, ingestion jobs, students, progress, cohorts, metrics,
-grants, financial summary, and bounded search. Responses include `X-Request-ID`.
+grants, financial summary, and bounded search. Responses include `X-Request-ID`. All `/api/v1` requests require
+`Authorization: Bearer <API_TOKEN>` with a private token of at least 32 characters.
+Blank tokens fail closed. Health endpoints remain public on loopback.
 
 Azure submission:
 

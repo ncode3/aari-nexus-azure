@@ -14,3 +14,7 @@ data/samples
 infra/.venv
 logs
 
+
+private-evidence
+*.sqlite3
+*.sqlite3-*

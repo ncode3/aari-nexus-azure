@@ -1,3 +1,5 @@
+import secrets
+
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -10,6 +12,8 @@ from app.api.routes.analytics import router as analytics_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.ingestion import router as ingestion_router
 from app.api.routes.programs import router as programs_router
+from app.api.routes.local_operations import router as local_operations_router
+from app.api.routes.local_reports import router as local_reports_router
 from app.core.config import get_settings
 from app.db.session import engine
 
@@ -53,13 +57,31 @@ app.include_router(documents_router, prefix="/api/v1")
 app.include_router(ingestion_router, prefix="/api/v1")
 app.include_router(programs_router, prefix="/api/v1")
 app.include_router(analytics_router, prefix="/api/v1")
+app.include_router(local_operations_router, prefix="/api/v1")
+app.include_router(local_reports_router, prefix="/api/v1")
 
 
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID") or str(uuid4())
     request.state.request_id = request_id
+    if request.url.path.startswith("/api/v1"):
+        token = settings.api_token
+        supplied = request.headers.get("Authorization", "")
+        if len(token) < 32:
+            return JSONResponse(status_code=503, content={"detail": "Local API token is not configured"},
+                                headers={"X-Request-ID": request_id})
+        if not secrets.compare_digest(supplied.encode("utf-8"), ("Bearer " + token).encode("utf-8")):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"},
+                                headers={"X-Request-ID": request_id})
+        origin = request.headers.get("Origin")
+        expected = f"{request.url.scheme}://{request.url.netloc}"
+        if origin and origin != expected:
+            return JSONResponse(status_code=403, content={"detail": "Cross-origin access denied"},
+                                headers={"X-Request-ID": request_id})
     response = await call_next(request)
+    if request.url.path.startswith("/api/v1"):
+        response.headers["Cache-Control"] = "no-store"
     response.headers["X-Request-ID"] = request_id
     return response
 

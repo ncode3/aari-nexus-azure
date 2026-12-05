@@ -1,0 +1,61 @@
+name: Local authority pilot
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  disposable-offline-platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      API_TOKEN: synthetic-ci-token-for-disposable-platform-only
+      AARI_OFFLINE_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable services
+        run: docker compose build --build-arg INSTALL_DEV=true api test minio minio-init
+      - name: Start isolated runtime without external network access
+        run: docker compose -f docker-compose.yml -f compose.pilot-offline.yml up -d --wait postgres minio minio-init api
+      - name: Compile and run unit and live PostgreSQL/MinIO tests
+        run: |
+          docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm --entrypoint python test -m compileall -q app scripts migrations tests
+          docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm \
+            -e AARI_OFFLINE_TEST=1 test
+      - name: Create local record and original attachment
+        run: docker compose exec -T api python scripts/verify_local_pilot.py create --evidence /tmp/aari-pilot-proof.json
+      - name: Restart persistent services
+        run: docker compose restart postgres minio api
+      - name: Retrieve the same record and bytes after restart
+        run: docker compose exec -T api python scripts/verify_local_pilot.py verify --evidence /tmp/aari-pilot-proof.json
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --tail=120 postgres minio minio-init api
+
+  windows-preflight-syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse inventory script without executing it
+        shell: pwsh
+        run: |
+          $scriptTokens = $null
+          $scriptErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $pwd 'scripts/inventory_aari_host.ps1'),
+            [ref]$scriptTokens, [ref]$scriptErrors
+          ) | Out-Null
+          if ($scriptErrors.Count) { throw ($scriptErrors | Out-String) }
+
+  python-unit-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install platform and test dependencies
+        run: python -m pip install -e '.[dev,legacy]'
+      - name: Compile and run unit tests
+        run: |
+          python -m compileall -q app scripts migrations tests
+          python -m pytest tests/unit tests/test_*.py
