@@ -1,8 +1,6 @@
 name: Local authority pilot
 on:
   pull_request:
-  push:
-    branches: [codex/aari-local-authority-pilot]
 permissions:
   contents: read
 jobs:
@@ -15,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build disposable services
-        run: docker compose build --build-arg INSTALL_DEV=true api test
+        run: docker compose build --build-arg INSTALL_DEV=true api test minio minio-init
       - name: Start isolated runtime without external network access
         run: docker compose -f docker-compose.yml -f compose.pilot-offline.yml up -d --wait postgres minio minio-init api
       - name: Compile and run unit and live PostgreSQL/MinIO tests

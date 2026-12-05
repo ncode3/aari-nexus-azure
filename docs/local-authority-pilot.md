@@ -141,3 +141,12 @@ tampering, seven-file transfer, replay identity, version provenance, authenticat
 local writes/search/export/retrieval, blocked external networking and service
 restart persistence. CI does not prove the PC, real Week 2 migration, permanent
 server, account inventories, staff cutover or second-location recovery.
+
+## MinIO distribution dependency
+
+The inherited dl.min.io client download returned HTTP 410 during CI. Both upstream
+community repositories are archived. These Dockerfiles rebuild the foundation's
+same MinIO/mc releases from their verified immutable source commits and retain
+the license files. This repairs the build dependency; it is not a maintenance or
+security-support commitment. Review ongoing maintenance before permanent-server
+acceptance. No existing object-storage files are converted by this change.

@@ -1,3 +1,11 @@
+FROM golang:1.24-bookworm AS mc-build
+WORKDIR /source
+RUN git init \
+    && git remote add origin https://github.com/minio/mc.git \
+    && git fetch --depth=1 origin b00526b153a31b36767991a4f5ce2cced435ee8e \
+    && git checkout --detach FETCH_HEAD \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mc .
+
 FROM python:3.12-slim
 
 ARG TARGETARCH
@@ -8,10 +16,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client curl \
-    && curl -fsSL "https://dl.min.io/client/mc/release/linux-${TARGETARCH}/mc" \
-       -o /usr/local/bin/mc \
-    && chmod +x /usr/local/bin/mc \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=mc-build /out/mc /usr/local/bin/mc
+COPY --from=mc-build /source/LICENSE /licenses/MC-LICENSE
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
