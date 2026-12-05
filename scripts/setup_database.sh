@@ -32,6 +32,7 @@ GRANT SELECT ON people, students, cohorts, cohort_memberships, grants, documents
     student_progress, cohort_metrics, financial_summary TO aari_runtime;
 GRANT INSERT ON people, students, cohort_memberships, grants, documents, document_versions,
     document_chunks, document_links, report_packages, workflow_runs, ingestion_events, audit_events TO aari_runtime;
+GRANT UPDATE (metadata, updated_at) ON documents TO aari_runtime;
 GRANT UPDATE ON people, students, grants, workflow_runs TO aari_runtime;
 -- SQLAlchemy uses RETURNING for server-generated audit fields.
 GRANT SELECT (id, occurred_at) ON audit_events TO aari_runtime;
