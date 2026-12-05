@@ -85,6 +85,8 @@ def stage_week2(container, destination: Path, account_url: str) -> dict:
                 digest.update(chunk)
                 output.write(chunk)
         source_hash = digest.hexdigest()
+        if path.stat().st_size != properties.size:
+            raise ValueError("Downloaded size differs from the source blob: " + key)
         if sha256(path.read_bytes()) != source_hash:
             raise ValueError("Downloaded file failed read-back verification: " + key)
         # Historical JSON sha256 metadata points to its source PDF, not the JSON bytes.

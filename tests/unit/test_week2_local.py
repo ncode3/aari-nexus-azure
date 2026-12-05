@@ -92,7 +92,7 @@ def test_azure_json_metadata_is_not_mistaken_for_json_file_checksum(tmp_path):
                 continue
             blob = MagicMock()
             blob.get_blob_properties.return_value = SimpleNamespace(
-                etag='"fixed-etag"', version_id="source-version",
+                etag='"fixed-etag"', version_id="source-version", size=len(content[key]),
                 metadata={"sha256": sha256(content[source.raw_key])})
             blob.download_blob.return_value.chunks.return_value = [content[key]]
             objects[key] = blob

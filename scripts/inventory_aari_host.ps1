@@ -18,7 +18,7 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 
 function Capture-Native {
     param([string]$FileName,[string]$Command,[string[]]$Arguments)
-    $tool = Get-Command $Command -ErrorAction SilentlyContinue
+    $tool = Get-Command $Command -CommandType Application -ErrorAction SilentlyContinue
     if (!$tool) { return [ordered]@{ Available=$false; ExitCode=$null } }
     $result = & $tool.Source @Arguments 2>&1
     $code = $LASTEXITCODE

@@ -30,6 +30,8 @@ def test_all_required_tables_are_declared() -> None:
         "documents",
         "document_versions",
         "document_chunks",
+        "document_links",
+        "report_packages",
         "workflow_runs",
         "ingestion_events",
         "audit_events",
