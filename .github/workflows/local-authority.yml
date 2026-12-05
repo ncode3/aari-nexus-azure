@@ -10,6 +10,7 @@ jobs:
     env:
       API_TOKEN: synthetic-ci-token-for-disposable-platform-only
       AARI_OFFLINE_TEST: "1"
+      AARI_RUNTIME_PASSWORD: synthetic-runtime-only-in-disposable-ci
     steps:
       - uses: actions/checkout@v4
       - name: Build disposable services
@@ -21,6 +22,8 @@ jobs:
           docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm --entrypoint python test -m compileall -q app scripts migrations tests
           docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm \
             -e AARI_OFFLINE_TEST=1 test
+      - name: Verify the privileges of the actual API connection
+        run: docker compose exec -T api python tests/check_runtime_privileges.py
       - name: Create local record and original attachment
         run: docker compose exec -T api python scripts/verify_local_pilot.py create --evidence /tmp/aari-pilot-proof.json
       - name: Restart persistent services

@@ -7,10 +7,10 @@ import uuid
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.session import SessionLocal
 from app.models.entities import ReportPackages
 from app.services.object_store import MinioObjectStore
 from app.services.week2_migration import SOURCES, import_week2, sha256
@@ -98,11 +98,13 @@ def test_week2_packet_import_replay_versions_and_all_seven_readbacks(tmp_path, c
                 "container": "artifacts", "files": entries}
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     store = MinioObjectStore()
-    with SessionLocal() as session:
+    runtime_engine = create_engine(os.environ["RUNTIME_TEST_DATABASE_URL"])
+    with Session(runtime_engine) as session:
         first = import_week2(root, session, store, get_settings())
         count = session.scalar(select(func.count()).select_from(ReportPackages))
         replay = import_week2(root, session, store, get_settings())
         assert session.scalar(select(func.count()).select_from(ReportPackages)) == count
+    runtime_engine.dispose()
     assert first["verified_files"] == 7
     assert first["report_ids"] == replay["report_ids"]
     for file in first["files"]:
@@ -142,3 +144,14 @@ def test_restore_guard_refuses_the_populated_test_database():
                             env=environment, capture_output=True, text=True)
     assert result.returncode != 0
     assert "PostgreSQL target is not empty" in result.stderr
+
+
+def test_directory_search_treats_punctuation_as_literal(client):
+    marker = uuid.uuid4().hex
+    names = [f"O'Brien_{marker}%A", f"O'BrienX{marker}ZA"]
+    for name in names:
+        result = client.post("/api/v1/students", json={"first_name": "Synthetic", "last_name": name})
+        assert result.status_code == 201
+    result = client.get("/api/v1/directory/search", params={"q": names[0]})
+    assert result.status_code == 200
+    assert [row["last_name"] for row in result.json()["students"]] == [names[0]]

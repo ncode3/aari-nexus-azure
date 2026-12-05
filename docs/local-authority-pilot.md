@@ -33,6 +33,15 @@ Set AARI_POSTGRES_VOLUME and AARI_MINIO_VOLUME in the private .env to verified
 existing volume names. compose.pilot-storage.yml marks both external: missing
 volumes fail rather than being silently replaced. For a genuinely new host,
 provision named storage deliberately only after the inventory gate passes.
+The Windows helper reuses the pilot's saved owner credentials and generates a
+separate database password in the private business-pilot directory. Include
+runtime-password in AARI's credential recovery procedure. Manual Compose
+deployments must set AARI_RUNTIME_PASSWORD to a separate random URL-safe
+value before startup. The db-setup job migrates as the existing schema owner,
+then grants explicitly listed operations to aari_runtime. The serving API
+uses that restricted login and the MinIO application account. Startup of an
+existing database preserves its table owners and existing data.
+
 Use actual existing passwords; configure a random API_TOKEN of at least 32
 characters. Never print or commit it.
 
