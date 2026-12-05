@@ -1,0 +1,34 @@
+name: Local authority pilot
+on:
+  pull_request:
+  push:
+    branches: [codex/aari-local-authority-pilot]
+permissions:
+  contents: read
+jobs:
+  disposable-offline-platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      API_TOKEN: synthetic-ci-token-for-disposable-platform-only
+      AARI_OFFLINE_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable services
+        run: docker compose build --build-arg INSTALL_DEV=true api test
+      - name: Start isolated runtime without external network access
+        run: docker compose -f docker-compose.yml -f compose.pilot-offline.yml up -d --wait postgres minio minio-init api
+      - name: Compile and run unit and live PostgreSQL/MinIO tests
+        run: |
+          docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm --entrypoint python test -m compileall -q app scripts migrations tests
+          docker compose -f docker-compose.yml -f compose.pilot-offline.yml run --rm \
+            -e AARI_OFFLINE_TEST=1 test
+      - name: Create local record and original attachment
+        run: docker compose exec -T api python scripts/verify_local_pilot.py create --evidence /tmp/aari-pilot-proof.json
+      - name: Restart persistent services
+        run: docker compose restart postgres minio api
+      - name: Retrieve the same record and bytes after restart
+        run: docker compose exec -T api python scripts/verify_local_pilot.py verify --evidence /tmp/aari-pilot-proof.json
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --tail=120 postgres minio minio-init api

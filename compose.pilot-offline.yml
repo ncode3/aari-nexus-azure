@@ -1,0 +1,5 @@
+# Apply only after images are built and source files are staged.
+# Runtime containers can reach each other; they have no external network route.
+networks:
+  private:
+    internal: true

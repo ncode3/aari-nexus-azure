@@ -1,0 +1,8 @@
+source_system,dataset,source_scope,local_destination,source_record_count,local_record_count,source_attachment_count,local_attachment_count,source_version_count,local_version_count,permissions_verified,missing_or_inaccessible,status
+Azure SQL,business tables,not inventoried,PostgreSQL,,,,,,,false,unknown,not-inventoried
+Azure Blob,Week 2,4 PDFs and 3 JSON files recorded historically,MinIO and PostgreSQL,,,,,,,false,live inventory and transfer pending,not-reconciled
+SharePoint,Cohort Desk registrations and attachments,not inventoried,PostgreSQL and MinIO,,,,,,,false,unknown,not-inventoried
+Microsoft Forms,registration submissions and uploads,not inventoried,PostgreSQL and MinIO,,,,,,,false,unknown,not-inventoried
+Google Drive,AARI business documents and versions,not inventoried,MinIO and PostgreSQL,,,,,,,false,unknown,not-inventoried
+Jotform,AARI submissions and attachments,not inventoried,PostgreSQL and MinIO,,,,,,,false,unknown,not-inventoried
+Local files,AARI business documents and backups,not inventoried,MinIO and PostgreSQL,,,,,,,false,unknown,not-inventoried

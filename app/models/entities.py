@@ -409,3 +409,41 @@ Index("ix_platform_activity_student_date", PlatformActivity.student_id, Platform
 Index("ix_transactions_date", Transactions.transaction_date)
 Index("ix_audit_entity", AuditEvents.entity_type, AuditEvents.entity_id)
 Index("ix_document_chunks_document", DocumentChunks.document_id, DocumentChunks.chunk_sequence)
+
+
+class ReportPackages(UUIDTimestampMixin, Base):
+    """Imported source/version lineage and the full normalized business record."""
+    __tablename__ = "report_packages"
+    __table_args__ = (
+        UniqueConstraint("logical_key", "version_number"),
+        UniqueConstraint("source_identifier"),
+        CheckConstraint("status IN ('current', 'superseded')", name="report_status"),
+        CheckConstraint("version_number >= 1", name="report_version"),
+    )
+    logical_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    week_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_identifier: Mapped[str] = mapped_column(String(1024), nullable=False)
+    source_document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), nullable=False)
+    normalized_document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id"))
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("report_packages.id"))
+    normalized_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+Index("ix_report_packages_week_status", ReportPackages.week_number, ReportPackages.status)
+
+
+class DocumentLinks(UUIDTimestampMixin, Base):
+    __tablename__ = "document_links"
+    __table_args__ = (
+        CheckConstraint("(student_id IS NOT NULL)::int + (grant_id IS NOT NULL)::int = 1",
+                        name="one_document_link_owner"),
+        UniqueConstraint("document_version_id", "student_id"),
+        UniqueConstraint("document_version_id", "grant_id"),
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"), nullable=False)
+    document_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id"), nullable=False)
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("students.id"))
+    grant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("grants.id"))

@@ -1,0 +1,8 @@
+# Existing-host guard: no silently created replacement data volumes.
+volumes:
+  postgres_data:
+    external: true
+    name: ${AARI_POSTGRES_VOLUME:?Select an inventoried existing volume}
+  minio_data:
+    external: true
+    name: ${AARI_MINIO_VOLUME:?Select an inventoried existing volume}

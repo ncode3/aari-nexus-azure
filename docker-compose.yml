@@ -82,6 +82,7 @@ services:
       minio-init:
         condition: service_completed_successfully
     environment:
+      API_TOKEN: ${API_TOKEN:-}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_APP_USER:-aari_app}:${POSTGRES_APP_PASSWORD:-local-app-change-me}@postgres:5432/${POSTGRES_DB:-aari}
       DATABASE_ADMIN_URL: postgresql+psycopg://${POSTGRES_ADMIN_USER:-aari_admin}:${POSTGRES_ADMIN_PASSWORD:-local-admin-change-me}@postgres:5432/${POSTGRES_DB:-aari}
       READONLY_DATABASE_URL: postgresql+psycopg://${POSTGRES_READONLY_USER:-aari_readonly}:${POSTGRES_READONLY_PASSWORD:-local-readonly-change-me}@postgres:5432/${POSTGRES_DB:-aari}
@@ -140,6 +141,7 @@ services:
       api:
         condition: service_healthy
     environment:
+      API_TOKEN: ${API_TOKEN:-}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_APP_USER:-aari_app}:${POSTGRES_APP_PASSWORD:-local-app-change-me}@postgres:5432/${POSTGRES_DB:-aari}
       DATABASE_ADMIN_URL: postgresql+psycopg://${POSTGRES_ADMIN_USER:-aari_admin}:${POSTGRES_ADMIN_PASSWORD:-local-admin-change-me}@postgres:5432/${POSTGRES_DB:-aari}
       READONLY_DATABASE_URL: postgresql+psycopg://${POSTGRES_READONLY_USER:-aari_readonly}:${POSTGRES_READONLY_PASSWORD:-local-readonly-change-me}@postgres:5432/${POSTGRES_DB:-aari}
