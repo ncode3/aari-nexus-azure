@@ -88,7 +88,7 @@ class NexusArbiter:
         normalized = command.strip().lower()
         aliases = {
             "/start": ("/help", ""),
-            "/today": ("/cohort", "followups"),
+            "/today": ("/cohort", "today"),
             "/metrics": ("/cohort", "impact"),
         }
         if normalized in aliases:

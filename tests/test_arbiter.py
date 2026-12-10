@@ -24,7 +24,7 @@ class ArbiterTests(unittest.TestCase):
     def test_operator_shortcuts_use_existing_routes(self) -> None:
         for command, route, prompt in [
             ("/start", "/help", ""),
-            ("/today", "/cohort", "followups"),
+            ("/today", "/cohort", "today"),
             ("/metrics", "/cohort", "impact"),
         ]:
             with self.subTest(command=command):

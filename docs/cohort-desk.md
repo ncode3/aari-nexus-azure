@@ -51,7 +51,7 @@ do not create recurring export log noise; application events remain enabled.
 | Command | Result |
 | --- | --- |
 | `/start` or `/help` | Show the command menu. No model call. |
-| `/today` | Shortcut for `/cohort followups`, with the same explicit chat access check. |
+| `/today` | Daily action brief showing readiness, cohorts needing follow-up, outstanding checks, and the next staff actions. Uses the same chat access check as `/cohort`. |
 | `/metrics` | Shortcut for `/cohort impact`, with the same explicit chat access check. |
 | `/cohort desk` | Open the published staff app, follow-up queue, and cohort summary. No Graph request. |
 | `/cohort` or `/cohort summary` | Registration and readiness totals, stage counts, and cohort/track groups. |
