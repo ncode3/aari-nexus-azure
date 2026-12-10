@@ -64,6 +64,7 @@ class CohortSummary:
     missing_schedule: int
     missing_transport: int
     missing_consent: int
+    pending_cohorts: tuple[tuple[str, int], ...]
     groups: tuple[tuple[str, str, int, int], ...]
 
 
@@ -114,6 +115,7 @@ def summarize(items: list[dict], today: date) -> CohortSummary:
         missing_schedule=sum(not _flag(row["ScheduleConfirmed"]) for row, _ in pipeline),
         missing_transport=sum(not _flag(row["TransportConfirmed"]) for row, _ in pipeline),
         missing_consent=sum(row["GuardianConsent"] not in {"Received", "Not required"} for row, _ in pipeline),
+        pending_cohorts=tuple(Counter(_label(row.get("Cohort")) for row in pending).most_common()),
         groups=tuple((cohort, track, *counts) for (cohort, track), counts in sorted(groups.items())),
     )
 
@@ -214,9 +216,41 @@ def desk_links(settings: Settings) -> str:
     ])
 
 
+def today_brief(result: CohortSummary, queue_url: str) -> str:
+    if not result.pipeline:
+        return "Cohort Desk has no new or active applications to review."
+    lines = [f"{result.pipeline_ready} of {result.pipeline} new or active applications have all readiness checks verified."]
+    if result.followups:
+        lines.append(f"New applications needing follow-up: {result.followups}.")
+        for cohort, count in result.pending_cohorts[:3]:
+            lines.append(f"• {cohort} ({count})")
+        if len(result.pending_cohorts) > 3:
+            lines.append(f"Plus {len(result.pending_cohorts) - 3} other cohorts.")
+    gaps = [(label, count) for label, count in (
+        ("registration", result.missing_registration), ("schedule", result.missing_schedule),
+        ("transportation", result.missing_transport), ("guardian consent", result.missing_consent),
+    ) if count]
+    if gaps:
+        lines.append("Still to verify across new and active applications: "
+                     + ", ".join(f"{label} ({count})" for label, count in gaps) + ".")
+    if result.overdue or result.due_today:
+        lines.append(f"Follow up first: {result.overdue} overdue, {result.due_today} due today.")
+    if result.unassigned:
+        lines.append(f"Assign a staff owner: {result.unassigned}.")
+    if result.undated:
+        lines.append(f"Set a follow-up date: {result.undated}.")
+    if result.followups:
+        if not (result.undated or result.overdue or result.due_today):
+            lines.append("All pending follow-ups are scheduled for future dates.")
+        lines.extend(["", "Open the follow-up queue: " + queue_url])
+    elif gaps:
+        lines.append("Review the outstanding checks on active applications in /cohort desk.")
+    return "\n".join(lines)
+
+
 async def handle_cohort(payload: str, settings: Settings, client: CohortClient | None = None) -> str:
     mode = payload.strip().lower()
-    if mode not in {"", "summary", "followups", "impact", "desk"}:
+    if mode not in {"", "today", "summary", "followups", "impact", "desk"}:
         return "Usage: /cohort [summary|followups|impact|desk]"
     if mode == "desk":
         return desk_links(settings)
@@ -239,6 +273,8 @@ async def handle_cohort(payload: str, settings: Settings, client: CohortClient |
     log_event("cohort.measurement", schema_version=1, source_key=source_key,
               status="available", observed_at=observed_at,
               read_seconds=round(time.perf_counter() - started, 3), **measurements)
+    if mode == "today":
+        return today_brief(result, settings.cohort_queue_url)
     lines = ["AARI Cohort Desk", "Source: live SharePoint registrations; test records excluded.",
              "Applications count after reaching SharePoint; enrollment still requires staff verification.",
              f"Observed: {observed_at}"]

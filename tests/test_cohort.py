@@ -170,6 +170,32 @@ class CohortCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("not verified attendance or placements", result)
         self.assertNotIn("Private", result)
 
+    async def test_today_shows_work_even_when_nothing_has_a_due_date(self):
+        rows = [item(), item("2", Stage="Active", GuardianConsent="Received"),
+                item("3", IsTest=True)]
+        result = await handle_cohort("today", BASE, SimpleNamespace(
+            summary=AsyncMock(return_value=summarize(rows, date.today()))))
+        self.assertIn("0 of 2", result)
+        self.assertIn("Fall (1)", result)
+        self.assertIn("registration (2)", result)
+        self.assertIn("guardian consent (1)", result)
+        self.assertIn("Assign a staff owner: 1", result)
+        self.assertIn("Set a follow-up date: 1", result)
+        self.assertNotIn("overdue", result)
+        self.assertEqual(result.count("https://"), 1)
+
+    async def test_today_prioritizes_dated_work(self):
+        rows = [item(NextFollowUp="2026-10-01"), item("2", NextFollowUp="2026-10-05")]
+        result = await handle_cohort("today", BASE, SimpleNamespace(
+            summary=AsyncMock(return_value=summarize(rows, date(2026, 10, 5)))))
+        self.assertIn("1 overdue, 1 due today", result)
+        self.assertNotIn("Set a follow-up date", result)
+
+    async def test_today_empty_roster(self):
+        result = await handle_cohort("today", BASE, SimpleNamespace(
+            summary=AsyncMock(return_value=summarize([], date.today()))))
+        self.assertIn("no new or active applications", result)
+
     async def test_followups_omits_group_table(self):
         summary = summarize([item()], date.today())
         result = await handle_cohort("followups", BASE, SimpleNamespace(summary=AsyncMock(return_value=summary)))
@@ -242,7 +268,7 @@ class CohortCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("more groups", result)
 
     async def test_allowlist_and_routing(self):
-        for command, mode in [("/cohort summary", "summary"), ("/today", "followups"), ("/metrics", "impact")]:
+        for command, mode in [("/cohort summary", "summary"), ("/today", "today"), ("/metrics", "impact")]:
             await self.check_allowlist_and_routing(command, mode)
 
     async def check_allowlist_and_routing(self, command, mode):
