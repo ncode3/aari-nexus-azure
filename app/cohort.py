@@ -248,6 +248,36 @@ def today_brief(result: CohortSummary, queue_url: str) -> str:
     return "\n".join(lines)
 
 
+def metrics_brief(result: CohortSummary, observed: datetime) -> str:
+    local = observed.astimezone(ZoneInfo("America/New_York"))
+    lines = [f"Cohort Desk • {local:%b %d, %I:%M %p %Z}",
+             f"{result.registrations} applications received • {result.pipeline} new or active"]
+    if not result.pipeline:
+        return "\n".join(lines + ["No open applications to review."])
+    lines.append(f"{result.pipeline_ready} of {result.pipeline} fully verified")
+    if result.overdue or result.due_today:
+        lines.append(f"Follow up first • {result.overdue} overdue, {result.due_today} due today")
+    if result.unassigned or result.undated:
+        lines.append(f"Follow-ups • {result.unassigned} without an owner, {result.undated} without a date")
+    if all(n == result.pipeline for n in (
+        result.missing_registration, result.missing_schedule,
+        result.missing_transport, result.missing_consent,
+    )):
+        lines.append("No registration, schedule, transport or consent checks are marked complete."
+                     " Check staff records and the SharePoint sync before contacting families.")
+    elif result.pipeline_ready < result.pipeline:
+        lines.append(f"Unverified checks • registration {result.missing_registration}, "
+                     f"schedule {result.missing_schedule}, transport {result.missing_transport}, "
+                     f"consent {result.missing_consent}")
+    if result.unassigned or result.undated:
+        lines.append("Next • Assign missing owners and dates in /cohort desk.")
+    elif result.followups:
+        lines.append("Review scheduled outreach in /cohort followups.")
+    elif result.pipeline_ready < result.pipeline:
+        lines.append("Review active records in /cohort desk.")
+    return "\n".join(lines)
+
+
 async def handle_cohort(payload: str, settings: Settings, client: CohortClient | None = None) -> str:
     mode = payload.strip().lower()
     if mode not in {"", "today", "summary", "followups", "impact", "desk"}:
@@ -275,22 +305,12 @@ async def handle_cohort(payload: str, settings: Settings, client: CohortClient |
               read_seconds=round(time.perf_counter() - started, 3), **measurements)
     if mode == "today":
         return today_brief(result, settings.cohort_queue_url)
+    if mode == "impact":
+        return metrics_brief(result, datetime.fromisoformat(observed_at))
     lines = ["AARI Cohort Desk", "Source: live SharePoint registrations; test records excluded.",
              "Applications count after reaching SharePoint; enrollment still requires staff verification.",
              f"Observed: {observed_at}"]
-    if mode == "impact":
-        readiness = (f"{100 * result.pipeline_ready / result.pipeline:.1f}%"
-                     if result.pipeline else "Not measurable: no New/Active records")
-        lines += [f"Current pipeline (New + Active): {result.pipeline}",
-                  f"Ready in pipeline: {result.pipeline_ready} | Readiness rate: {readiness}",
-                  f"Missing registration: {result.missing_registration}",
-                  f"Missing schedule: {result.missing_schedule} | Missing transport: {result.missing_transport}",
-                  f"Missing consent: {result.missing_consent}",
-                  "Blocker counts overlap; one registration can have several blockers.",
-                  "Staff time saved: not measured. Added revenue: not measured.",
-                  "Attendance/placements: not measured. Net financial benefit: not measured.",
-                  "This snapshot alone does not establish improvement or causation."]
-    elif mode != "followups":
+    if mode != "followups":
         lines += [f"Registrations: {result.registrations} | Ready: {result.ready}",
                   f"Active: {result.active} | Completed: {result.completed} | Withdrawn: {result.withdrawn}",
                   "Counts are registration records, not verified attendance or placements."]
