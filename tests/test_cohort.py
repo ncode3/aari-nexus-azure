@@ -210,18 +210,26 @@ class CohortCommandTests(unittest.IsolatedAsyncioTestCase):
                 item("4", Stage="Withdrawn", **ready), item("5", IsTest=True, **ready)]
         result = await handle_cohort("impact", BASE, SimpleNamespace(
             summary=AsyncMock(return_value=summarize(rows, date.today()))))
-        self.assertIn("Current pipeline (New + Active): 2", result)
-        self.assertIn("Readiness rate: 50.0%", result)
-        self.assertIn("Missing registration: 1", result)
-        self.assertIn("Missing schedule: 1 | Missing transport: 1", result)
-        self.assertIn("Missing consent: 1", result)
-        self.assertIn("Staff time saved: not measured", result)
-        self.assertIn("Blocker counts overlap", result)
+        self.assertIn("1 of 2 fully verified", result)
+        self.assertIn("registration 1, schedule 1, transport 1, consent 1", result)
+        self.assertNotIn("not measured", result)
+
+    async def test_metrics_all_unchecked(self):
+        rows = [item(str(i), Title="Private Student") for i in range(30)]
+        result = await handle_cohort("impact", BASE, SimpleNamespace(
+            summary=AsyncMock(return_value=summarize(rows, date.today()))))
+        self.assertIn("30 applications received", result)
+        self.assertIn("30 without an owner, 30 without a date", result)
+        self.assertIn("Check staff records", result)
+        self.assertIn("/cohort desk", result)
+        for unwanted in ("Missing registration", "Private Student", "https://", "not measured"):
+            self.assertNotIn(unwanted, result)
+        self.assertLess(len(result), 500)
 
     async def test_empty_impact_has_no_misleading_rate(self):
         result = await handle_cohort("impact", BASE, SimpleNamespace(
             summary=AsyncMock(return_value=summarize([], date.today()))))
-        self.assertIn("Not measurable: no New/Active records", result)
+        self.assertIn("No open applications to review", result)
         self.assertNotIn("0.0%", result)
 
     async def test_measurement_event_has_numeric_counts_and_no_free_text(self):
